@@ -1,9 +1,14 @@
 #pragma once
 
 #include <ossia-cpp98.hpp>
-#include "ofParameterGroup.h"
+#include "ofParameter.h"
+#include "ofLog.h"
 #include "ofxOssiaTypes.h"
 #include "ofxOscQueryServer.h"
+#include <functional>
+#include <mutex>
+#include <type_traits>
+#include <vector>
 
 /*
  * Class encapsulating ossia node, parent_node and ofAbstractParameter*
@@ -663,7 +668,7 @@ class ofxOssiaNode {
     }
 
     /*
-   *Constructor for all Parameter Nodes
+   *Constructors for all Parameter Nodes: ofParameter, and ofReadOnlyParameter
    * */
     template<typename DataValue>
     ofxOssiaNode(ofxOssiaNode& parentNode, ofParameter<DataValue>& param):
@@ -674,97 +679,73 @@ class ofxOssiaNode {
       using ossia_type = ossia::MatchingType<DataValue>;
 
       ofParam->setName(currentNode.get_name());
+      describe<DataValue>(param);
 
-      //sets value
-      currentNode.set_value(ossia_type::convert(param.get()));
-      currentNode.set_default_value(ossia_type::convert(param.get()));
-
-      //sets domain
-      // cout << getName() << ": " << param.getRangeMin() << " / " << param.getRangeMax() << endl;
-      currentNode.set_min(ossia_type::convert(param.getMin())); // TODO: fix this in ossia-cpp
-      currentNode.set_max(ossia_type::convert(param.getMax())); // TODO: fix this in ossia-cpp
-
-      //adds callback from ossia Node to ofParameter
+      // From the network to the ofParameter. libossia calls this on its own network thread: the value is only
+      // noted here, and receive() sets the ofParameter on the thread that runs the app (see ofxOscQueryServer::update),
+      // so that what listens to the ofParameter may draw, or use anything of openFrameworks.
       callbackIt = currentNode.set_value_callback([](void* context, const opp::value& val)
       {
-        ofParameter<DataValue>* self = reinterpret_cast<ofParameter<DataValue>*>(context);
-          
-        if(ossia_type::is_valid(val))
+        auto self = static_cast<ofxOssiaNode*>(context);
+        if(!ossia_type::is_valid(val))
         {
-          DataValue data = ossia_type::convertFromOssia(val);
-          if(data != self->get())
-          {
-            self->set(data);
-          }
-        }
-        else
-        {
-          std::cerr << "error [ofxOscQuery::enableRemoteUpdate()] : of and ossia types do not match \n" ;
+          ofLogError("ofxOscQuery") << self->path << ": the value received is not of the type of its ofParameter";
           return;
         }
-      },  ofParam);
-        
-      //adds callback from ofParameter to ossia Node
-      param.addListener(this, &ofxOssiaNode::listen<DataValue>);
+        std::lock_guard<std::mutex> lock(self->receivedMutex);
+        // Only the last value of a frame counts, except for a bool: on then off within a frame is a press.
+        if(!std::is_same<DataValue, bool>::value) self->received.clear();
+        if(self->received.size() < maxReceived) self->received.push_back(val);
+      }, this);
 
-
-    }
-    
-    template<typename DataValue>
-    void listen(DataValue &data)
-    {
-        // check if the value to be published is not already published
-        if(pullNodeValue<DataValue>() != data)
-        { // i-score->GUI OK
-            publishValue(data);
+      receive = [this, &param]
+      {
+        std::vector<opp::value> values;
+        {
+          std::lock_guard<std::mutex> lock(receivedMutex);
+          values.swap(received);
         }
+        if(values.empty()) return;
+        // The node holds the latest value, received or set by the app since: that one comes last.
+        const DataValue latest = pullNodeValue<DataValue>();
+        // NaN and infinity have no JSON: refused, and whoever sent one is told the value that stays
+        if(!ossia::isFinite(latest)) { publishValue(param.get()); return; }
+        receiving = true;
+        for(std::size_t i = 0; i + 1 < values.size(); i++) setParameter(param, ossia_type::convertFromOssia(values[i])); // bools only
+        setParameter(param, latest);
+        receiving = false;
+        // a listener of the app gave it another value: the clients are told
+        if(param.get() != latest) publishValue(param.get());
+      };
+
+      // From the ofParameter to the network
+      listener = param.newListener([this](DataValue& data)
+      {
+        if(!receiving && ossia::isFinite(data) && pullNodeValue<DataValue>() != data) publishValue(data);
+      });
     }
 
-    /*
-   * Copy operations
-   * */
-    ofxOssiaNode(const ofxOssiaNode&) = default;
-    ofxOssiaNode(ofxOssiaNode&&) = default;
-    ofxOssiaNode& operator=(const ofxOssiaNode&) = default;
-    ofxOssiaNode& operator=(ofxOssiaNode&&) = default;
+    template<typename DataValue, typename Friend>
+    ofxOssiaNode(ofxOssiaNode& parentNode, ofReadOnlyParameter<DataValue, Friend>& param):
+      currentNode{ossia::MatchingType<DataValue>::create_parameter(param.getName(), parentNode.getNode())},
+      ofParam{&param},
+      path{parentNode.getPath()+currentNode.get_name()+"/"}
+    {
+      describe<DataValue>(param);
+      currentNode.set_access(opp::Get);
+      listener = param.newListener([this](const DataValue& data)
+      {
+        if(ossia::isFinite(data) && pullNodeValue<DataValue>() != data) publishValue(data);
+      });
+    }
 
-    /*
-    * Destructor
-    * */
+    // It listens to its ofParameter and libossia calls it back: it stays where it was made.
+    ofxOssiaNode(const ofxOssiaNode&) = delete;
+    ofxOssiaNode& operator=(const ofxOssiaNode&) = delete;
+
     ~ofxOssiaNode () {
         if (callbackIt) currentNode.remove_value_callback(callbackIt);
-        
-        auto type = ofParam->type();
-        if(type == typeid(ofParameter <int32_t>).name())
-            static_cast<ofParameter<int32_t>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<int32_t>);
-        else if(type == typeid(ofParameter <int>).name())
-            static_cast<ofParameter<int>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<int>);
-        else if(type == typeid(ofParameter <float>).name())
-            static_cast<ofParameter<float>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<float>);
-        else if(type == typeid(ofParameter <double>).name())
-            static_cast<ofParameter<double>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<double>);
-        else if(type == typeid(ofParameter <bool>).name())
-            static_cast<ofParameter<bool>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<bool>);
-        else if(type == typeid(ofParameter <glm::vec2>).name())
-            static_cast<ofParameter<glm::vec2>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<glm::vec2>);
-        else if(type == typeid(ofParameter <glm::vec3>).name())
-            static_cast<ofParameter<glm::vec3>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<glm::vec3>);
-        else if(type == typeid(ofParameter <glm::vec4>).name())
-            static_cast<ofParameter<glm::vec4>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<glm::vec4>);
-        else if(type == typeid(ofParameter <ofVec2f>).name())
-            static_cast<ofParameter<ofVec2f>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<ofVec2f>);
-        else if(type == typeid(ofParameter <ofVec3f>).name())
-            static_cast<ofParameter<ofVec3f>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<ofVec3f>);
-        else if(type == typeid(ofParameter <ofVec4f>).name())
-            static_cast<ofParameter<ofVec4f>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<ofVec4f>);
-        else if(type == typeid(ofParameter <ofColor>).name())
-            static_cast<ofParameter<ofColor>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<ofColor>);
-        else if(type == typeid(ofParameter <ofFloatColor>).name())
-            static_cast<ofParameter<ofFloatColor>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<ofFloatColor>);
-        else if(type == typeid(ofParameter <std::string>).name())
-            static_cast<ofParameter<std::string>*>(ofParam)->removeListener(this, &ofxOssiaNode::listen<std::string>);
     }
-    
 
   private:
 
@@ -772,6 +753,15 @@ class ofxOssiaNode {
     ofAbstractParameter* ofParam = nullptr;
     std::string path;
     opp::callback_index callbackIt;
+    ofEventListener listener;
+
+    // What came from the network and is not yet given to the ofParameter
+    static constexpr std::size_t maxReceived = 1024;
+    std::mutex receivedMutex;
+    std::vector<opp::value> received;
+    std::function<void()> receive;
+    bool receiving = false;
+
     friend class ofxOscQueryServer;
 
 
@@ -781,6 +771,21 @@ class ofxOssiaNode {
     //////////////////////////////////////////////
 
     opp::node& getNode()       {return currentNode;}
+
+    /// The value, default value and range of a node, from its ofParameter
+    template<typename DataValue, typename Parameter>
+    void describe(const Parameter& param){
+      using ossia_type = ossia::MatchingType<DataValue>;
+      currentNode.set_value(ossia_type::convert(param.get()));
+      currentNode.set_default_value(ossia_type::convert(param.get()));
+      currentNode.set_min(ossia_type::convert(param.getMin())); // TODO: fix this in ossia-cpp
+      currentNode.set_max(ossia_type::convert(param.getMax())); // TODO: fix this in ossia-cpp
+    }
+
+    template<typename DataValue>
+    static void setParameter(ofParameter<DataValue>& param, const DataValue& value){
+      if(value != param.get()) param.set(value);
+    }
 
     template<typename DataValue>
     void publishValue(DataValue val){

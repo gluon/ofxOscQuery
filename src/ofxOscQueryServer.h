@@ -44,6 +44,12 @@ class ofxOscQueryServer {
     void buildTreeFrom(ofParameterGroup& group, ofxOssiaNode& node);
 
     /**
+     * Gives the ofParameters the values received since the last call. Called by itself at each frame, before the app's
+     * update(); an app that runs no openFrameworks loop calls it, on the thread that uses the ofParameters.
+     **/
+    void update();
+
+    /**
      * Address-space utilities:
      **/
     opp::oscquery_server& getDevice(){return device;}
@@ -59,10 +65,14 @@ class ofxOscQueryServer {
     // (aka serverName.getRootNode()) is returned
 
   private:
-    opp::oscquery_server device;
-    std::string serverName;
+    template<typename DataValue>
+    bool addParameter(ofAbstractParameter& param, ofxOssiaNode& node);
+
     int OSCport, WSport;
+    std::string serverName;
+    opp::oscquery_server device;
     std::list<ofxOssiaNode> nodes;
+    ofEventListener updateListener;
     
     friend class ofxOssiaNode;
 
