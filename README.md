@@ -1,5 +1,11 @@
 # ofxOscQuery
 
+![The example faders: a moiré of two gratings, and below it a panel of faders, buttons and an XY pad built from the parameters. The fader in orange has just been moved from the network.](example-faders/faders.png)
+
+Your `ofParameter`s on the network: any OSCQuery client finds the app, shows its parameters, changes them, and follows them as they move.
+
+Created by Pía Baltazar in 2018 ([bltzr/ofxOscQuery](https://github.com/bltzr/ofxOscQuery)). Brought to openFrameworks 0.12 and maintained by Julien Bayle ([Structure Void](https://structure-void.com)) since 2026.
+
 ## Introduction
 
 This openFrameworks addon allows to create an OSCQuery server, based on the specifications available at: https://github.com/Vidvox/OSCQueryProposal.
@@ -29,6 +35,8 @@ This is all demonstrated in **example-singleServer** - further documentation is 
 
 Several Servers can be set up in the same ofApp by attaching them to several *ofParameterGroup*s (see **example-twoServers**). As mentioned in the Roadmap below, another option will soon be added (without breaking the current usage) for managing this better: by using one pool object for holding several servers. Stay tuned!
 
+**example-faders** builds a panel of faders, buttons and XY pads from the parameters by itself, with no other addon. Its `src/Panel.h` is one file, to copy into your own app: `panel.setup(parameters)` in `setup()`, `panel.draw()` at the end of `draw()`.
+
 ## Installation
 
 1. Download the latest .zip from the [releases](https://github.com/bltzr/ofxOscQuery/releases).
@@ -48,7 +56,7 @@ Of course it really gets interesting when trying to control your ofApp, which yo
 
 ## Compatibility
 
-* Works with of 0.10 - for 0.9.8, see specific legacy release  
+* Works with openFrameworks 0.12.1, run on macOS (Apple Silicon) and Linux; Windows is not tried yet. For 0.9.8 and 0.10, see the releases of [bltzr/ofxOscQuery](https://github.com/bltzr/ofxOscQuery/releases)  
 * 0.9.8 version works with ofNode (aka with cmake), 1.0.0 doesn't since ofNode hasn't been ported to 0.10 (yet)
 * Available for:
   - macOS, 
@@ -69,6 +77,14 @@ A compiled version of [libossia](https://ossia.github.io/?cpp--98#introduction) 
   -  then automatically by adding some listener to `ofParameterGroup` when a new child `ofParameter` is created
 
 ## Version history
+
+### Unreleased
+- builds with openFrameworks 0.12
+- values received are given on the app's thread, no longer on the network's
+- `glm::vec2`, `vec3`, `vec4` and read-only parameters are published
+- a parameter of a type it does not know no longer hides those that follow it in its group
+- a value that is not a number no longer makes the tree unreadable
+- **example-faders**, a panel that builds itself from the parameters
 
 ### Version 1.0 (09/2018):
 Operational version, complying with the official OSC Query specs.
