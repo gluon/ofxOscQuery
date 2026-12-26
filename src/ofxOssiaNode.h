@@ -79,7 +79,7 @@ class ofxOssiaNode {
      * @return a reference to this node
      */
      ofxOssiaNode& setAccess(int m){
-     opp::access_mode mode;
+     opp::access_mode mode = opp::access_mode::Bi;
      if      (m == 1) mode = opp::access_mode::Get;
      else if (m == 2) mode = opp::access_mode::Set;
      else if (m == 3) mode = opp::access_mode::Bi;
@@ -94,7 +94,7 @@ class ofxOssiaNode {
      * @return a reference to this node
      */
     ofxOssiaNode& setAccess(std::string m){
-        opp::access_mode mode;
+        opp::access_mode mode = opp::access_mode::Bi;
         if      (m == "GET" || m == "RO") mode = opp::access_mode::Get;
         else if (m == "SET" || m == "WO") mode = opp::access_mode::Set;
         else if (m == "BI"  || m == "RW") mode = opp::access_mode::Bi;
@@ -108,7 +108,7 @@ class ofxOssiaNode {
      */
     int getAccess() {
         opp::access_mode mode = getNode().get_access();
-        int m;
+        int m = 3;
         if      ( mode == opp::access_mode::Get ) (m = 1 );
         else if ( mode == opp::access_mode::Set ) (m = 2 );
         else if ( mode == opp::access_mode::Bi )  (m = 3 );
