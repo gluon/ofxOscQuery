@@ -39,8 +39,9 @@ Several Servers can be set up in the same ofApp by attaching them to several *of
 
 ## Installation
 
-1. Download the latest .zip from the [releases](https://github.com/bltzr/ofxOscQuery/releases).
-2. Unzip and move the directory to the openFrameworks addon directory.
+1. Download `ofxOscQuery.zip` from the [releases](https://github.com/gluon/ofxOscQuery/releases): it holds libossia, compiled for macOS (Apple Silicon and Intel) and Linux x64. For Windows, build it from [gluon/libossia](https://github.com/gluon/libossia).
+2. Unzip it, and move the `ofxOscQuery` folder to the `addons` folder of openFrameworks.
+3. Make a project from **example-faders** with the project generator, and run it: the panel is on screen, and `http://localhost:5678/` shows its parameters.
 
 ## OSCQuery Clients
 
@@ -58,12 +59,12 @@ Of course it really gets interesting when trying to control your ofApp, which yo
 
 * Works with openFrameworks 0.12.1, run on macOS (Apple Silicon) and Linux; Windows is not tried yet. For 0.9.8 and 0.10, see the releases of [bltzr/ofxOscQuery](https://github.com/bltzr/ofxOscQuery/releases)  
 * 0.9.8 version works with ofNode (aka with cmake), 1.0.0 doesn't since ofNode hasn't been ported to 0.10 (yet)
-* Available for:
-  - macOS, 
-  - Linux (tested on Ubuntu and archlinux, should work on other distros with gcc >= 6)
-  - Windows (32 and 64 bits) 
 * ARM (aka raspberry Pi) should come soon
 * CodeBlocks support for Win should be doable if one wants to investigate on that - Please feel free to ask for help and guidance in the issue, and as always, PRs are welcome!
+
+## Known issue
+
+The server answers any web page: a page of another site, open in a browser of this computer or of its network, can read the parameters and change them. Do not leave an app that drives something dangerous running beside a browser.
 
 ## Dependencies 
 

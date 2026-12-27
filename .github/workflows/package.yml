@@ -1,0 +1,127 @@
+# Builds libossia for the addon, builds and tries example-faders with openFrameworks,
+# and makes the zip to unpack in openFrameworks' addons folder.
+name: package
+
+on:
+  push:
+    branches: [master, "void/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OF: "0.12.1"
+  LIBOSSIA: prism            # branch, tag or commit of gluon/libossia
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: osx, os: macos-15-intel, options: '-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"', asset: "*osx_release*" }
+          - { name: linux64, os: ubuntu-24.04, options: "", asset: "*linux64*" }
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.3"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ofxOscQuery
+      - uses: actions/checkout@v4
+        with:
+          repository: gluon/libossia
+          ref: ${{ env.LIBOSSIA }}
+          submodules: recursive
+          path: libossia
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libavahi-client-dev xvfb
+      - if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
+      - name: libossia, in one file
+        run: |
+          cmake -S libossia -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DOSSIA_CPP_ONLY=1 -DOSSIA_STATIC=1 ${{ matrix.options }}
+          cmake --build build
+          libs=ofxOscQuery/libs/ossia
+          mkdir -p $libs/include $libs/lib/${{ matrix.name }}
+          cp libossia/src/ossia-cpp/ossia-cpp98.hpp build/src/ossia_export.h $libs/include/
+          cp libossia/LICENSE $libs/
+          echo "libossia, LGPL-3.0: https://github.com/gluon/libossia/tree/$(git -C libossia rev-parse HEAD)" > $libs/SOURCE.txt
+          out=$PWD/$libs/lib/${{ matrix.name }}/libossia.a
+          if [ "$RUNNER_OS" = macOS ]; then
+            libtool -static -no_warning_for_no_symbols -o $out $(find build -name '*.a')
+            strip -S $out
+            lipo $out -verify_arch x86_64 arm64
+          else
+            { echo "CREATE $out"; find $PWD/build -name '*.a' | sed 's/^/ADDLIB /'; echo SAVE; echo END; } | ar -M
+            strip --strip-debug $out
+          fi
+          ls -la $out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addon-${{ matrix.name }}
+          path: ofxOscQuery
+          include-hidden-files: false
+      - name: openFrameworks
+        run: |
+          gh release download $OF -R openframeworks/openFrameworks -p '${{ matrix.asset }}'
+          mkdir of && tar xzf of_v*.tar.gz -C of --strip-components 1
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo of/scripts/linux/ubuntu/install_dependencies.sh -y
+            sudo chown -R $USER of
+            of/scripts/linux/compileOF.sh -j4
+          fi
+          cp -R ofxOscQuery of/addons/
+      - name: The example, built
+        run: |
+          app=of/apps/myApps/faders
+          mkdir -p $app && cp -R ofxOscQuery/example-faders/. $app/
+          template=$([ "$RUNNER_OS" = macOS ] && echo osx || echo linux64)
+          cp of/scripts/templates/$template/{Makefile,config.make} $app/
+          [ "$RUNNER_OS" = Linux ] || cp of/scripts/templates/osx/openFrameworks-Info.plist $app/
+          make -C $app -j4 Release
+      - name: The example, asked for its tree, then written
+        run: |
+          cd of/apps/myApps/faders/bin
+          if [ "$RUNNER_OS" = macOS ]; then faders.app/Contents/MacOS/faders & else LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1200x900x24" ./faders & fi
+          for i in $(seq 30); do curl -sf http://localhost:5678/ > tree.json && break; sleep 1; done
+          python3 - <<'PY'
+          import json, socket, struct, time, urllib.request
+          get = lambda q: json.load(urllib.request.urlopen("http://localhost:5678" + q))
+          first = lambda v: v[0] if isinstance(v, list) else v
+          port = get("/?HOST_INFO")["OSC_PORT"]
+          print("before", get("/a/spacing?VALUE"))
+          pad = lambda b: b + b"\0" * (4 - len(b) % 4)
+          socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(pad(b"/a/spacing") + pad(b",f") + struct.pack(">f", 22), ("127.0.0.1", port))
+          time.sleep(1)
+          value = first(get("/a/spacing?VALUE")["VALUE"])
+          print("after", value)
+          assert value == 22
+          PY
+
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write        # for the draft of the release, on a tag
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - run: |
+          mkdir ofxOscQuery
+          for part in parts/*; do cp -R $part/. ofxOscQuery/; done
+          zip -qr ofxOscQuery.zip ofxOscQuery
+          unzip -l ofxOscQuery.zip | grep -E 'libossia|LICENSE|Server'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ofxOscQuery
+          path: ofxOscQuery
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" ofxOscQuery.zip -R "$GITHUB_REPOSITORY" --draft --title "ofxOscQuery $GITHUB_REF_NAME" --generate-notes
