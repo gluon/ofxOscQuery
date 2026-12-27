@@ -79,7 +79,7 @@ A compiled version of [libossia](https://ossia.github.io/?cpp--98#introduction) 
 
 ## Version history
 
-### Unreleased
+### Version 1.1.0 (12/2026)
 - builds with openFrameworks 0.12
 - values received are given on the app's thread, no longer on the network's
 - `glm::vec2`, `vec3`, `vec4` and read-only parameters are published
