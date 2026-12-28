@@ -4,6 +4,7 @@
 #include <math/ofVectorMath.h>
 #include <string>
 #include <array>
+#include <cmath>
 
 #undef Status
 #undef Bool
@@ -21,6 +22,18 @@ namespace ossia
  *
  */
 template<typename> struct MatchingType;
+
+/// Whether a value can be written in the JSON of the tree: every number of it is finite.
+template<typename T> bool isFinite(const T&) { return true; }
+inline bool isFinite(float v) { return std::isfinite(v); }
+inline bool isFinite(double v) { return std::isfinite(v); }
+inline bool isFinite(const glm::vec2& v) { return isFinite(v.x) && isFinite(v.y); }
+inline bool isFinite(const glm::vec3& v) { return isFinite(v.x) && isFinite(v.y) && isFinite(v.z); }
+inline bool isFinite(const glm::vec4& v) { return isFinite(v.x) && isFinite(v.y) && isFinite(v.z) && isFinite(v.w); }
+inline bool isFinite(const ofVec2f& v) { return isFinite(v.x) && isFinite(v.y); }
+inline bool isFinite(const ofVec3f& v) { return isFinite(v.x) && isFinite(v.y) && isFinite(v.z); }
+inline bool isFinite(const ofVec4f& v) { return isFinite(v.x) && isFinite(v.y) && isFinite(v.z) && isFinite(v.w); }
+inline bool isFinite(const ofFloatColor& c) { return isFinite(c.r) && isFinite(c.g) && isFinite(c.b) && isFinite(c.a); }
 
 template<> struct MatchingType<float> {
     using ofx_type = float;

@@ -17,9 +17,9 @@
 meta:
 	ADDON_NAME = ofxOscQuery
 	ADDON_DESCRIPTION = Addon for exposing parameters to the OSCQuery protocol
-	ADDON_AUTHOR = Pascal Baltazar
+	ADDON_AUTHOR = Pía Baltazar, Julien Bayle
 	ADDON_TAGS = "bridge" "utilities" "networking"
-	ADDON_URL = http://github.com/bltzr/ofxOscQuery
+	ADDON_URL = https://github.com/gluon/ofxOscQuery
 
 common:
 	ADDON_INCLUDES += libs/ossia/include
