@@ -4,7 +4,7 @@ name: package
 
 on:
   push:
-    branches: [master, "void/**"]
+    branches: ["void/**"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -13,7 +13,7 @@ permissions:
 
 env:
   OF: "0.12.1"
-  LIBOSSIA: prism            # branch, tag or commit of gluon/libossia
+  LIBOSSIA: c6585fb34faa24f945ea4e3d9dabebc865a81cfe   # commit of gluon/libossia, branch prism
 
 jobs:
   build:
@@ -125,4 +125,4 @@ jobs:
           name: ofxOscQuery
           path: ofxOscQuery
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release create "$GITHUB_REF_NAME" ofxOscQuery.zip -R "$GITHUB_REPOSITORY" --draft --title "ofxOscQuery $GITHUB_REF_NAME" --generate-notes
+        run: gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" ofxOscQuery.zip -R "$GITHUB_REPOSITORY" --draft --title "ofxOscQuery $GITHUB_REF_NAME" --generate-notes

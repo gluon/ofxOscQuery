@@ -62,13 +62,13 @@ Of course it really gets interesting when trying to control your ofApp, which yo
 * ARM (aka raspberry Pi) should come soon
 * CodeBlocks support for Win should be doable if one wants to investigate on that - Please feel free to ask for help and guidance in the issue, and as always, PRs are welcome!
 
-## Known issue
+## Web pages
 
-The server answers any web page: a page of another site, open in a browser of this computer or of its network, can read the parameters and change them. Do not leave an app that drives something dangerous running beside a browser.
+A page of another site, open in a browser of this computer or of its network, is refused: it neither reads the parameters nor changes them. Programs, and pages of this computer and of its local network, are answered. There is no password: every device of the network can write.
 
 ## Dependencies 
 
-A compiled version of [libossia](https://ossia.github.io/?cpp--98#introduction) is included in the release. 
+A compiled version of [libossia](https://ossia.github.io/?cpp--98#introduction) is included in the release: the commit of [gluon/libossia](https://github.com/gluon/libossia) named in `libs/ossia/SOURCE.txt`, LGPL-3.0. 
 
 ## Roadmap
 
@@ -85,6 +85,8 @@ A compiled version of [libossia](https://ossia.github.io/?cpp--98#introduction) 
 - `glm::vec2`, `vec3`, `vec4` and read-only parameters are published
 - a parameter of a type it does not know no longer hides those that follow it in its group
 - a value that is not a number no longer makes the tree unreadable
+- what a client writes reaches the other clients
+- a web page of another site is refused
 - **example-faders**, a panel that builds itself from the parameters
 
 ### Version 1.0 (09/2018):
