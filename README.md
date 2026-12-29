@@ -8,32 +8,26 @@ Created by Pía Baltazar in 2018 ([bltzr/ofxOscQuery](https://github.com/bltzr/o
 
 ## Introduction
 
-This openFrameworks addon allows to create an OSCQuery server, based on the specifications available at: https://github.com/Vidvox/OSCQueryProposal.
+This addon makes an openFrameworks app an [OSCQuery](https://github.com/Vidvox/OSCQueryProposal) server: all of your `ofParameter`s and `ofParameterGroup`s become a tree of OSC addresses, with their types, ranges and values. A client reads the tree, writes to it, and listens to the values it chooses.
 
+It is a wrapper for [libossia](https://github.com/ossia/libossia), through its C++98 API, and follows the OSCQuery specification rather than ossia's own dialect.
 
-What will this addon do ? 
-
-It will expose all of your `ofParameter`s (and `ofPArameterGroup`s) as a tree of OSC nodes, create OSC senders and receivers, and implement an OSCQuery server in order to manage queries and replies.  
-
-
-Basically it is a wrapper for [libossia](https://github.com/OSSIA/libossia) ([safeC++ API](https://ossia.github.io/?cpp--98)) but it follows OSC Query’s dialect instead of ossia’s. Though, as does ossia, it covers all the features from the OSCQuery specifications (including listening, and notification for path changes).
-
-Here is [a video showing the addon in use with two other apps (VDMX and Vezér)](https://vimeo.com/288203374)
-
-
+Here is [a video showing the addon in use with two other apps (VDMX and Vezér)](https://vimeo.com/288203374), made in 2018.
 
 This addon works in a similar way to ofxOscParameterSync from the ofxOsc addon: 
 * declare an ofxOscQueryServer in your ofApp, 
 * set it up by attaching it to an *ofParameterGroup*, and declaring OSC and WS ports. 
 * All children *ofParameter*s and *ofParameterGroup*s will then be scanned recursively, exposed to the OSCQuery protocol
 * libossia will manage all network communication and queries from then on.
-* supplementary OSCQuery attributes can be set to the OSCQuery nodes attached to *ofParameter*s and *ofParameterGroup*s
+* supplementary OSCQuery attributes can be set on the nodes attached to *ofParameter*s and *ofParameterGroup*s
 
-Here is [a video showing how to add OSCQuery support to one of of's "vanilla" examples](https://vimeo.com/288202877) 
+The groups are read once, in `setup()`. A parameter added to a group later is not published yet (see the Roadmap), and a published one must stay in its group as long as the server runs.
 
-This is all demonstrated in **example-singleServer** - further documentation is included in the source, and in particular in ofxOssiaNode, which is the core of it all.
+Here is [a video showing how to add OSCQuery support to one of openFrameworks' own examples](https://vimeo.com/288202877), made in 2018.
 
-Several Servers can be set up in the same ofApp by attaching them to several *ofParameterGroup*s (see **example-twoServers**). As mentioned in the Roadmap below, another option will soon be added (without breaking the current usage) for managing this better: by using one pool object for holding several servers. Stay tuned!
+This is all demonstrated in **example-singleServer**. The attributes are documented in the source, in `ofxOssiaNode.h`.
+
+Several Servers can be set up in the same ofApp by attaching them to several *ofParameterGroup*s (see **example-twoServers**).
 
 **example-faders** builds a panel of faders, buttons and XY pads from the parameters by itself, with no other addon. Its `src/Panel.h` is one file, to copy into your own app: `panel.setup(parameters)` in `setup()`, `panel.draw()` at the end of `draw()`.
 
@@ -47,20 +41,21 @@ Several Servers can be set up in the same ofApp by attaching them to several *of
 
 Several client examples are provided in the **example-singleServer** folder: for pure-data, Max, and with a simple html example.
 
-It's also possible to view the ofApp's namespace as JSON by opening a browser (preferably FireFox for pretty formatting), by opening the URL: [http://yourServersIP:port/](http://localhost:5678/) - the default port (e.g. in **example-singleServer**  being 5678).
+To see the parameters of the app as JSON, open [http://localhost:5678/](http://localhost:5678/) in a browser, or the address of the computer and the port of the server.
 
-One can also download mrRay's (from VidVox) nice [OSCQueryBrowser](https://docs.vidvox.net/freebies_oscquery_browser.html) for more advanced browsing.
+To browse them and change them:
+- [OSCQuery Inspector](https://github.com/gluon/oscq-inspector)
+- [OSCQuery Browser](https://docs.vidvox.net/freebies_oscquery_browser.html) by Vidvox, for macOS
 
-Of course it really gets interesting when trying to control your ofApp, which you can do with those OSCQuery-supporting sequencers:
-- [ossia score](https://ossia.io) 
-- [Vezér](https://imimot.com/vezer/) 
+To drive the app in time, with a sequencer that supports OSCQuery:
+- [ossia score](https://ossia.io)
+- [Chataigne](https://benjamin.kuperberg.fr/chataigne/en)
+- [Vezér](https://imimot.com/vezer/), for macOS
 
 ## Compatibility
 
-* Works with openFrameworks 0.12.1, run on macOS (Apple Silicon) and Linux; Windows is not tried yet. For 0.9.8 and 0.10, see the releases of [bltzr/ofxOscQuery](https://github.com/bltzr/ofxOscQuery/releases)  
-* 0.9.8 version works with ofNode (aka with cmake), 1.0.0 doesn't since ofNode hasn't been ported to 0.10 (yet)
-* ARM (aka raspberry Pi) should come soon
-* CodeBlocks support for Win should be doable if one wants to investigate on that - Please feel free to ask for help and guidance in the issue, and as always, PRs are welcome!
+* Works with openFrameworks 0.12.1, run on macOS (Apple Silicon) and Linux; Windows is not tried yet. For 0.9.8 and 0.10, see the releases of [bltzr/ofxOscQuery](https://github.com/bltzr/ofxOscQuery/releases)
+* For a Raspberry Pi or for Windows, build libossia from [gluon/libossia](https://github.com/gluon/libossia) first. Neither is tried yet: issues and pull requests are welcome.
 
 ## Web pages
 
@@ -68,14 +63,11 @@ A page of another site, open in a browser of this computer or of its network, is
 
 ## Dependencies 
 
-A compiled version of [libossia](https://ossia.github.io/?cpp--98#introduction) is included in the release: the commit of [gluon/libossia](https://github.com/gluon/libossia) named in `libs/ossia/SOURCE.txt`, LGPL-3.0. 
+A compiled version of [libossia](https://github.com/ossia/libossia) is included in the release: the commit of [gluon/libossia](https://github.com/gluon/libossia) named in `libs/ossia/SOURCE.txt`, LGPL-3.0. 
 
 ## Roadmap
 
-- add a, more generic, ofxOscQuery object, that acts as a pool of servers, and allows to add them dynamically 
-- make the OSC Query namespace dynamic (i.e. adding OSC nodes when adding `ofParameter`s and `ofParameterGroup`s)
-  -  first manually by adding a method to add specific nodes (should come soon)
-  -  then automatically by adding some listener to `ofParameterGroup` when a new child `ofParameter` is created
+- the tree follows the groups: a parameter or a group added while the app runs is published, and one that is removed leaves the tree
 
 ## Version history
 
