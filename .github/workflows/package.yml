@@ -13,7 +13,7 @@ permissions:
 
 env:
   OF: "0.12.1"
-  LIBOSSIA: c6585fb34faa24f945ea4e3d9dabebc865a81cfe   # commit of gluon/libossia, branch prism
+  LIBOSSIA: 548a2d09252e4443a7e457385f07fc22a2cb47ff   # commit of gluon/libossia, branch prism: 2.1.0+prism.28
 
 jobs:
   build:
