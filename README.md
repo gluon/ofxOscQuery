@@ -71,6 +71,9 @@ A compiled version of [libossia](https://github.com/ossia/libossia) is included 
 
 ## Version history
 
+### Version 1.1.1 (12/2026)
+- libossia 2.1.0+prism.28. Nothing changes on macOS and Linux; on Windows, where the addon is not tried yet, an app given a port already taken gets an error, where two apps shared it
+
 ### Version 1.1.0 (12/2026)
 - builds with openFrameworks 0.12
 - values received are given on the app's thread, no longer on the network's

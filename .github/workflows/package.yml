@@ -5,7 +5,6 @@ name: package
 on:
   push:
     branches: ["void/**"]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +12,7 @@ permissions:
 
 env:
   OF: "0.12.1"
-  LIBOSSIA: c6585fb34faa24f945ea4e3d9dabebc865a81cfe   # commit of gluon/libossia, branch prism
+  LIBOSSIA: 548a2d09252e4443a7e457385f07fc22a2cb47ff   # commit of gluon/libossia, branch prism: 2.1.0+prism.28
 
 jobs:
   build:
@@ -107,10 +106,6 @@ jobs:
   package:
     needs: build
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write        # for the draft of the release, on a tag
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -124,5 +119,3 @@ jobs:
         with:
           name: ofxOscQuery
           path: ofxOscQuery
-      - if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" ofxOscQuery.zip -R "$GITHUB_REPOSITORY" --draft --title "ofxOscQuery $GITHUB_REF_NAME" --generate-notes
