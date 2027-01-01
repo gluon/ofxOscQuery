@@ -71,6 +71,11 @@ A compiled version of [libossia](https://github.com/ossia/libossia) is included 
 
 ## Version history
 
+### Version 1.1.2 (01/2027)
+- values that a client writes in one bundle reach the other clients in one bundle, in the order written; they came one by one, and a client that does not read OSC bundles no longer gets them; a parameter of several numbers (`glm::vec2`, a color) still travels alone, and cuts the bundle
+- on Linux, an app that had run for long on a busy computer could take seconds to close
+- libossia 2.1.0+prism.30
+
 ### Version 1.1.1 (12/2026)
 - libossia 2.1.0+prism.28. Nothing changes on macOS and Linux; on Windows, where the addon is not tried yet, an app given a port already taken gets an error, where two apps shared it
 
