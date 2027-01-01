@@ -1,5 +1,5 @@
-# Builds libossia for the addon, builds and tries example-faders with openFrameworks,
-# and makes the zip to unpack in openFrameworks' addons folder.
+# Builds libossia for the addon on Linux, then builds and tries example-faders with openFrameworks.
+# macOS is built and tried on a Mac of ours, which also makes the zip of the release.
 name: package
 
 on:
@@ -12,20 +12,12 @@ permissions:
 
 env:
   OF: "0.12.1"
-  LIBOSSIA: 548a2d09252e4443a7e457385f07fc22a2cb47ff   # commit of gluon/libossia, branch prism: 2.1.0+prism.28
+  LIBOSSIA: 9ede58f2916091b1e647297ff613793e48a2d131   # commit of gluon/libossia, branch prism: 2.1.0+prism.30
 
 jobs:
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: osx, os: macos-15, options: '-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"', asset: "*osx_release*" }
-          - { name: linux64, os: ubuntu-24.04, options: "", asset: "*linux64*" }
+  linux64:
+    runs-on: ubuntu-24.04
     env:
-      MACOSX_DEPLOYMENT_TARGET: "13.3"
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -37,55 +29,37 @@ jobs:
           ref: ${{ env.LIBOSSIA }}
           submodules: recursive
           path: libossia
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ninja-build libavahi-client-dev xvfb
-      - if: runner.os == 'macOS'
-        run: command -v ninja || brew install ninja
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libavahi-client-dev xvfb
       - name: libossia, in one file
         run: |
-          cmake -S libossia -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DOSSIA_CPP_ONLY=1 -DOSSIA_STATIC=1 ${{ matrix.options }}
+          cmake -S libossia -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DOSSIA_CPP_ONLY=1 -DOSSIA_STATIC=1
           cmake --build build
           libs=ofxOscQuery/libs/ossia
-          mkdir -p $libs/include $libs/lib/${{ matrix.name }}
+          mkdir -p $libs/include $libs/lib/linux64
           cp libossia/src/ossia-cpp/ossia-cpp98.hpp build/src/ossia_export.h $libs/include/
           cp libossia/LICENSE $libs/
           echo "libossia, LGPL-3.0: https://github.com/gluon/libossia/tree/$(git -C libossia rev-parse HEAD)" > $libs/SOURCE.txt
-          out=$PWD/$libs/lib/${{ matrix.name }}/libossia.a
-          if [ "$RUNNER_OS" = macOS ]; then
-            libtool -static -no_warning_for_no_symbols -o $out $(find build -name '*.a')
-            strip -S $out
-            lipo $out -verify_arch x86_64 arm64
-          else
-            { echo "CREATE $out"; find $PWD/build -name '*.a' | sed 's/^/ADDLIB /'; echo SAVE; echo END; } | ar -M
-            strip --strip-debug $out
-          fi
+          out=$PWD/$libs/lib/linux64/libossia.a
+          { echo "CREATE $out"; find $PWD/build -name '*.a' | sed 's/^/ADDLIB /'; echo SAVE; echo END; } | ar -M
+          strip --strip-debug $out
           ls -la $out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: addon-${{ matrix.name }}
-          path: ofxOscQuery
-          include-hidden-files: false
       - name: openFrameworks
         run: |
-          gh release download $OF -R openframeworks/openFrameworks -p '${{ matrix.asset }}'
+          gh release download $OF -R openframeworks/openFrameworks -p '*linux64*'
           mkdir of && tar xzf of_v*.tar.gz -C of --strip-components 1
-          if [ "$RUNNER_OS" = Linux ]; then
-            sudo of/scripts/linux/ubuntu/install_dependencies.sh -y
-            sudo chown -R $USER of
-            of/scripts/linux/compileOF.sh -j4
-          fi
+          sudo of/scripts/linux/ubuntu/install_dependencies.sh -y
+          sudo chown -R $USER of
+          of/scripts/linux/compileOF.sh -j4
           cp -R ofxOscQuery of/addons/
       - name: The example, built
         run: |
           app=of/apps/myApps/faders
           mkdir -p $app && cp -R ofxOscQuery/example-faders/. $app/
-          template=$([ "$RUNNER_OS" = macOS ] && echo osx || echo linux64)
-          cp of/scripts/templates/$template/{Makefile,config.make} $app/
-          [ "$RUNNER_OS" = Linux ] || cp of/scripts/templates/osx/openFrameworks-Info.plist $app/
+          cp of/scripts/templates/linux64/{Makefile,config.make} $app/
           make -C $app -j4 Release
-      - name: The example, asked for its tree, then written
-        if: runner.os == 'Linux'     # the macOS machines of GitHub open no OpenGL window
+      - name: The example, asked for its tree, then written by one client and by one of two
         run: |
+          python3 -m venv venv && venv/bin/pip install -q websockets
           cd of/apps/myApps/faders/bin
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1200x900x24" ./faders &
           for i in $(seq 30); do curl -sf http://localhost:5678/ > tree.json && break; sleep 1; done
@@ -102,20 +76,9 @@ jobs:
           print("after", value)
           assert value == 22
           PY
-
-  package:
-    needs: build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: parts
-      - run: |
-          mkdir ofxOscQuery
-          for part in parts/*; do cp -R $part/. ofxOscQuery/; done
-          zip -qr ofxOscQuery.zip ofxOscQuery
-          unzip -l ofxOscQuery.zip | grep -E 'libossia|LICENSE|Server'
+          "$GITHUB_WORKSPACE/venv/bin/python" "$GITHUB_WORKSPACE/ofxOscQuery/.github/pair.py"
       - uses: actions/upload-artifact@v4
         with:
           name: ofxOscQuery
           path: ofxOscQuery
+          include-hidden-files: false
